@@ -1,4 +1,11 @@
 <%+header%>
+<%
+	-- Mode Glass Hitam RGB tema Boundless: blok CSS gelap di
+	-- bawah hanya dicetak pada mode itu (palet app ini terang
+	-- penuh, tak terbaca/kontras di atas kaca hitam).
+	local ss_uci = require "luci.model.uci".cursor()
+	local ss_dark = (ss_uci:get("boundlesstheme", "settings", "material") == "blackrgb")
+%>
 <style>
 .ss-wrap{--ss-grad:linear-gradient(90deg,#0B486B,#F56217);--ss-grad135:linear-gradient(135deg,#0B486B,#F56217);--ss-card:#ffffff;--ss-border:#d3dae2;--ss-text:#1b2330;--ss-muted:#5c6a7a;--ss-green:#1d9d57;--ss-red:#d43a31;--ss-amber:#e07f00;--ss-bg:#eef2f6;margin:0;padding:20px 20px 60px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ss-text)}
 .ss-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -103,6 +110,32 @@
 .ss-wside{position:sticky;top:12px}
 .ss-wside .ss-card{margin-bottom:0}
 @media (max-width:960px){.ss-wgrid{grid-template-columns:1fr}.ss-wside{position:static}}
+<% if ss_dark then %>
+/* Mode Glass Hitam RGB (tema Boundless): variabel palet
+   dibalik gelap + permukaan terang hardcoded dinetralkan. */
+.ss-wrap{--ss-card:rgba(9,9,13,.55);--ss-border:rgba(255,255,255,.16);--ss-text:#ececf1;--ss-muted:#a8a8b3;--ss-bg:transparent}
+.ss-card{backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);box-shadow:none}
+.ss-pill{background:rgba(9,9,13,.55) !important}
+.ss-tab{background:rgba(9,9,13,.55)}
+.ss-btn{background:rgba(255,255,255,.08)}
+.ss-btn.danger{background:rgba(255,255,255,.08)}
+.ss-input,select.ss-input{background:rgba(255,255,255,.07)}
+.ss-wrap select.ss-input{background-color:rgba(255,255,255,.07) !important;color-scheme:dark}
+.ss-wrap select.ss-input option{background-color:#16161c;color:#ececf1}
+.ss-qitem{background:rgba(255,255,255,.05)}
+.ss-qitem.critical,.ss-qitem.unread{background:rgba(245,158,11,.10)}
+.ss-stat{background:rgba(255,255,255,.05)}
+.ss-opt{background:rgba(255,255,255,.05)}
+.ss-attn-item{background:rgba(245,158,11,.10)}
+.ss-alert.err{background:rgba(239,68,68,.13);color:#f3b3ae}
+.ss-alert.warn{background:rgba(245,158,11,.13);color:#f5cf8f}
+.ss-alert.ok{background:rgba(34,197,94,.13);color:#a9dfc2}
+.ss-result.ok{background:rgba(34,197,94,.13)}
+.ss-result.err{background:rgba(239,68,68,.13)}
+.ss-bar{background:rgba(255,255,255,.15)}
+.ss-badge.grey{background:rgba(255,255,255,.12)}
+.ss-copybtn{background:rgba(255,255,255,.08)}
+<% end %>
 </style>
 
 <div class="ss-wrap">
