@@ -4,7 +4,8 @@ module("luci.controller.sunset", package.seeall)
 -- Aplikasi ini KULIT TAMPILAN saja: semua logika XL (crypto, token,
 -- pembelian) tetap di backend me-web-sunset di Vercel. Controller ini
 -- hanya menyediakan endpoint lokal:
---   GET  config     -> { api_url, secret, has_secret } dari UCI sunset
+--   GET  config     -> { enabled, api_url, secret, has_secret } UCI sunset
+--   POST service    -> saklar on/off (UCI settings.enabled)
 --   POST saveconfig -> simpan api_url + secret ke UCI sunset
 --   GET  version    -> { installed } dari stempel VERSION di folder view
 --   GET  check      -> bandingkan versi terpasang vs tag terbaru GitHub
@@ -24,6 +25,8 @@ function index()
 		template("sunset/dashboard"), "Sunset", 90)
 	entry({"admin", "services", "sunset", "config"},
 		call("action_config")).leaf = true
+	entry({"admin", "services", "sunset", "service"},
+		post("action_service")).leaf = true
 	entry({"admin", "services", "sunset", "saveconfig"},
 		post("action_saveconfig")).leaf = true
 	entry({"admin", "services", "sunset", "version"},
@@ -145,6 +148,23 @@ local function get_settings()
 	}
 end
 
+-- Saklar SERVICE (pola kartu SERVICE hg680pcls): UCI
+-- sunset.settings.enabled; belum ada = aktif (instalasi lama tidak
+-- berubah). Nonaktif: config tidak membalas secret/api_url dan
+-- endpoint jaringan (saveconfig/check/update) menolak, jadi halaman
+-- tidak bisa memanggil API Sunset sama sekali.
+local function service_enabled()
+	local uci = luci.model.uci.cursor()
+	return uci:get("sunset", "settings", "enabled") ~= "0"
+end
+
+local function require_enabled()
+	if service_enabled() then return true end
+	write_json({ ok = false, disabled = true,
+		error = "Service Sunset sedang nonaktif." }, 403)
+	return false
+end
+
 -- Skema warna tema Boundless (UCI boundlesstheme.settings.scheme) —
 -- panel Sunset mengikuti gradien skema yang sedang aktif di tema,
 -- termasuk skema "custom" (custom_c1/custom_c2). Tabel warna sama
@@ -178,10 +198,13 @@ end
 -- Secret memang ikut dibalas: halaman ini sudah di balik login LuCI dan
 -- browser membutuhkannya sebagai header x-luci-secret ke backend.
 function action_config()
-	local cfg = get_settings()
+	local enabled = service_enabled()
+	local cfg = enabled and get_settings()
+		or { api_url = "", secret = "" }
 	local tg1, tg2, tscheme = theme_gradient()
 	write_json({
 		ok = true,
+		enabled = enabled,
 		theme_scheme = tscheme,
 		theme_g1 = tg1,
 		theme_g2 = tg2,
@@ -194,6 +217,7 @@ end
 -- POST /saveconfig { api_url, secret } — simpan pengaturan backend.
 function action_saveconfig()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local http = luci.http
 
 	local api_url = (http.formvalue("api_url") or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -215,6 +239,23 @@ function action_saveconfig()
 	write_json({ ok = true, api_url = api_url, has_secret = secret ~= "" })
 end
 
+-- POST /service { action = "on"|"off" } — saklar SERVICE, langsung
+-- berlaku dan persisten di UCI (tetap mati sesudah reboot).
+function action_service()
+	if not require_post() then return end
+	local act = luci.http.formvalue("action")
+	if act ~= "on" and act ~= "off" then
+		return write_json({ ok = false, error = "action harus on/off" }, 400)
+	end
+	local uci = luci.model.uci.cursor()
+	if not uci:get_first("sunset", "settings") then
+		uci:section("sunset", "settings", "settings")
+	end
+	uci:set("sunset", "settings", "enabled", act == "on" and "1" or "0")
+	uci:commit("sunset")
+	write_json({ ok = true, enabled = act == "on" })
+end
+
 -- GET /version — versi aplikasi yang terpasang di perangkat ini.
 function action_version()
 	write_json({ ok = true, installed = installed_version() })
@@ -222,6 +263,7 @@ end
 
 -- GET /check — bandingkan versi terpasang dengan tag rilis terbaru.
 function action_check()
+	if not require_enabled() then return end
 	local installed = installed_version()
 	local tag = latest_tag()
 	if not tag then
@@ -246,6 +288,7 @@ end
 -- dari body). Log ke /tmp/sunset-update.log untuk polling UI.
 function action_update()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	if update_running() then
 		return write_json({ ok = false, error = "Update sedang berjalan. Tunggu sampai selesai." }, 409)
 	end

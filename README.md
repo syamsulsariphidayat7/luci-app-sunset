@@ -120,6 +120,12 @@ sh uninstall.sh purge   # hapus aplikasi + config
 
 ## Riwayat versi
 
+- **0.6.5** — Kartu **SERVICE** (pola HG680PCLS): saklar on/off di
+  atas tab, tersimpan di UCI `sunset.settings.enabled` (default
+  aktif). Nonaktif: halaman hanya menampilkan kartu SERVICE,
+  endpoint `config` tidak membalas secret/api_url, dan
+  saveconfig/check/update menolak — tidak ada panggilan API Sunset.
+
 - **0.2.0** — Peringatan kuota kritis ("Perlu Perhatian" di Welcome +
   label "Kritis" di tab Kuota; ambang: sisa ≤10%, berakhir ≤3 hari,
   saldo ≤7 hari); tab **Pending** (daftar transaksi belum dibayar +

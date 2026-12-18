@@ -104,6 +104,18 @@
 .ss-loadbar>i{display:block;height:100%;width:38%;background:var(--ss-grad);border-radius:99px;animation:ss-ind 1.1s ease-in-out infinite}
 @keyframes ss-ind{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
 .ss-qgrid>.ss-loadbar,.ss-ngrid>.ss-loadbar{grid-column:1/-1}
+.ss-section{font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--ss-muted);margin:0 0 8px}
+.ss-section span{font-weight:600;letter-spacing:.5px;text-transform:none;opacity:.75}
+.ss-svcrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ss-svcrow .ss-btn{min-width:150px}
+.ss-btn.svc-on{background:#15803d;border-color:#15803d;color:#fff}
+.ss-btn.svc-on:hover{background:#166534;border-color:#166534}
+.ss-svcpill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--ss-border);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;white-space:nowrap}
+.ss-svcpill .ss-dot{width:9px;height:9px;border-radius:50%;background:#9aa7b4;flex:none}
+.ss-svcpill.on{border-color:rgba(34,197,94,.55)}
+.ss-svcpill.on .ss-dot{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8)}
+.ss-svcpill.off{border-color:rgba(239,68,68,.55)}
+.ss-svcpill.off .ss-dot{background:#ef4444}
 .ss-foot{font-size:12px;color:var(--ss-muted);text-align:center;line-height:1.7;margin-top:8px}
 @media (max-width:600px){.ss-opt .op{font-size:15px}}
 .ss-wgrid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:0 14px;align-items:start}
@@ -135,6 +147,9 @@
 .ss-bar{background:rgba(255,255,255,.15)}
 .ss-badge.grey{background:rgba(255,255,255,.12)}
 .ss-copybtn{background:rgba(255,255,255,.08)}
+.ss-svcpill{background:rgba(9,9,13,.55)}
+.ss-btn.svc-on{color:#fff !important}
+.ss-btn.danger{color:#f87171 !important;border-color:rgba(248,113,113,.55)}
 <% end %>
 </style>
 
@@ -149,6 +164,17 @@
   </div>
 
   <div class="ss-alert" id="ss-alert"></div>
+
+  <div class="ss-section">Sistem <span>langsung berlaku</span></div>
+  <div class="ss-card" id="ss-svccard">
+    <h2>Service</h2>
+    <div class="ss-svcrow">
+      <button class="ss-btn danger" id="ss-svc-btn" type="button">Nonaktifkan</button>
+      <span class="ss-svcpill" id="ss-svc-pill"><span class="ss-dot"></span><span id="ss-svc-label">Service &mdash;</span></span>
+      <span class="ss-svcpill" id="ss-net-pill"><span class="ss-dot"></span>Internet <b id="ss-net-label">&mdash;</b></span>
+    </div>
+    <p class="ss-note" style="margin:10px 0 0">Status: <b id="ss-svc-state">&mdash;</b></p>
+  </div>
 
   <div class="ss-tabs" id="ss-tabs">
     <button class="ss-tab active" type="button" data-stab="welcome">Welcome</button>
@@ -391,6 +417,7 @@
 "use strict";
 var CSRF_TOKEN = "<%=token%>";
 var URL_CONFIG = "<%=luci.dispatcher.build_url("admin", "services", "sunset", "config")%>";
+var URL_SERVICE = "<%=luci.dispatcher.build_url("admin", "services", "sunset", "service")%>";
 var URL_SAVE   = "<%=luci.dispatcher.build_url("admin", "services", "sunset", "saveconfig")%>";
 var URL_VERSION   = "<%=luci.dispatcher.build_url("admin", "services", "sunset", "version")%>";
 var URL_CHECK     = "<%=luci.dispatcher.build_url("admin", "services", "sunset", "check")%>";
@@ -416,6 +443,7 @@ function methodLabel(m){
 }
 
 var cfg = { api_url: "", secret: "", has_secret: false };
+var serviceEnabled = true;
 var state = {
   accounts: [], activeNumber: null,
   welcomeLoaded: false, bookmarksLoaded: false, pendingLoaded: false, notifLoaded: false, notifications: [],
@@ -481,8 +509,40 @@ function busyEnd(){
   if (busyN === 0) { var p = $("ss-progress"); if (p) p.classList.remove("on"); }
 }
 
+/* ---------- kartu SERVICE (saklar on/off, pola hg680pcls) ---------- */
+function setNet(online){
+  var pill = $("ss-net-pill"); if (!pill) return;
+  pill.classList.remove("on", "off");
+  if (online === true) { pill.classList.add("on"); $("ss-net-label").textContent = "ONLINE"; }
+  else if (online === false) { pill.classList.add("off"); $("ss-net-label").textContent = "OFFLINE"; }
+  else $("ss-net-label").textContent = "\u2014";
+}
+function renderService(enabled){
+  serviceEnabled = !!enabled;
+  var btn = $("ss-svc-btn"), pill = $("ss-svc-pill");
+  btn.textContent = enabled ? "Nonaktifkan" : "Aktifkan";
+  btn.className = "ss-btn " + (enabled ? "danger" : "svc-on");
+  btn.title = enabled
+    ? "Matikan service: halaman berhenti memanggil API Sunset"
+    : "Nyalakan service sekarang (tersimpan, berlaku juga sesudah reboot)";
+  pill.classList.remove("on", "off");
+  pill.classList.add(enabled ? "on" : "off");
+  $("ss-svc-label").textContent = enabled ? "Service aktif" : "Service nonaktif";
+  $("ss-svc-state").textContent = enabled
+    ? "sedang berjalan"
+    : "sedang berhenti, tidak memanggil API";
+  if (!enabled) setNet(null);
+  $("ss-tabs").style.display = enabled ? "" : "none";
+  var panes = document.querySelectorAll('[id^="tab-"]');
+  for (var i = 0; i < panes.length; i++)
+    panes[i].style.display = enabled ? (panes[i].id === "tab-" + state.currentTab ? "" : "none") : "none";
+  if (!enabled) $("ss-pill").textContent = "Service nonaktif";
+}
+
 /* ---------- panggilan backend Vercel ---------- */
 function api(path, method, body){
+  if (!serviceEnabled)
+    return Promise.resolve({ ok: false, disabled: true, error: "Service Sunset sedang nonaktif." });
   var opts = {
     method: method || "GET",
     headers: { "x-luci-secret": cfg.secret }
@@ -493,8 +553,10 @@ function api(path, method, body){
   }
   busyStart();
   return fetch(cfg.api_url.replace(/\/+$/, "") + path, opts).then(function(r){
+    setNet(true);
     return r.json().catch(function(){ return { ok: false, error: "Respons backend tidak valid (HTTP " + r.status + ")." }; });
   }).catch(function(){
+    setNet(false);
     return { ok: false, error: "Tidak bisa menghubungi backend. Cek koneksi internet & URL di tab Pengaturan." };
   }).then(function(j){
     busyEnd();
@@ -1531,6 +1593,21 @@ function init(){
   });
   $("ss-pending-banner").addEventListener("click", function(){ showTab("pending"); });
   $("ss-btn-update").addEventListener("click", startUpdate);
+  $("ss-svc-btn").addEventListener("click", function(){
+    var btn = this; btn.disabled = true;
+    postLocal(URL_SERVICE, { action: serviceEnabled ? "off" : "on" }).then(function(j){
+      btn.disabled = false;
+      if (!j.ok) { showAlert("err", errMsg(j, "Gagal mengubah status service.")); return; }
+      if (j.enabled) { location.reload(); return; }
+      cfg.secret = ""; cfg.has_secret = false;
+      showAlert("", "");
+      renderService(false);
+      toast("Service Sunset dinonaktifkan.");
+    }).catch(function(){
+      btn.disabled = false;
+      showAlert("err", "Gagal menghubungi controller LuCI lokal.");
+    });
+  });
   loadVersion();
 
   getLocal(URL_CONFIG).then(function(j){
@@ -1542,6 +1619,8 @@ function init(){
         wrapEl.style.setProperty("--ss-grad135", "linear-gradient(135deg," + j.theme_g1 + "," + j.theme_g2 + ")");
       }
     }
+    renderService(j.enabled !== false);
+    if (!serviceEnabled) return;
     cfg.api_url = j.api_url || "";
     cfg.secret = j.secret || "";
     cfg.has_secret = !!j.has_secret;

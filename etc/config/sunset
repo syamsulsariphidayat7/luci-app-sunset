@@ -4,4 +4,5 @@
 #          diisi sekali lewat LuCI -> Services -> Sunset -> tab Pengaturan.
 config sunset 'settings'
 	option api_url 'https://shoot.boundless.my.id'
+	option enabled '1'
 	option secret ''
