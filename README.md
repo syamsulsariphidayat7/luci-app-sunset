@@ -120,6 +120,8 @@ sh uninstall.sh purge   # hapus aplikasi + config
 
 ## Riwayat versi
 
+- **0.6.6** — Pill status Internet dihapus dari kartu SERVICE.
+
 - **0.6.5** — Kartu **SERVICE** (pola HG680PCLS): saklar on/off di
   atas tab, tersimpan di UCI `sunset.settings.enabled` (default
   aktif). Nonaktif: halaman hanya menampilkan kartu SERVICE,

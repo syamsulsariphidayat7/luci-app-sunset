@@ -171,7 +171,6 @@
     <div class="ss-svcrow">
       <button class="ss-btn danger" id="ss-svc-btn" type="button">Nonaktifkan</button>
       <span class="ss-svcpill" id="ss-svc-pill"><span class="ss-dot"></span><span id="ss-svc-label">Service &mdash;</span></span>
-      <span class="ss-svcpill" id="ss-net-pill"><span class="ss-dot"></span>Internet <b id="ss-net-label">&mdash;</b></span>
     </div>
     <p class="ss-note" style="margin:10px 0 0">Status: <b id="ss-svc-state">&mdash;</b></p>
   </div>
@@ -510,13 +509,6 @@ function busyEnd(){
 }
 
 /* ---------- kartu SERVICE (saklar on/off, pola hg680pcls) ---------- */
-function setNet(online){
-  var pill = $("ss-net-pill"); if (!pill) return;
-  pill.classList.remove("on", "off");
-  if (online === true) { pill.classList.add("on"); $("ss-net-label").textContent = "ONLINE"; }
-  else if (online === false) { pill.classList.add("off"); $("ss-net-label").textContent = "OFFLINE"; }
-  else $("ss-net-label").textContent = "\u2014";
-}
 function renderService(enabled){
   serviceEnabled = !!enabled;
   var btn = $("ss-svc-btn"), pill = $("ss-svc-pill");
@@ -531,7 +523,6 @@ function renderService(enabled){
   $("ss-svc-state").textContent = enabled
     ? "sedang berjalan"
     : "sedang berhenti, tidak memanggil API";
-  if (!enabled) setNet(null);
   $("ss-tabs").style.display = enabled ? "" : "none";
   var panes = document.querySelectorAll('[id^="tab-"]');
   for (var i = 0; i < panes.length; i++)
@@ -553,10 +544,8 @@ function api(path, method, body){
   }
   busyStart();
   return fetch(cfg.api_url.replace(/\/+$/, "") + path, opts).then(function(r){
-    setNet(true);
     return r.json().catch(function(){ return { ok: false, error: "Respons backend tidak valid (HTTP " + r.status + ")." }; });
   }).catch(function(){
-    setNet(false);
     return { ok: false, error: "Tidak bisa menghubungi backend. Cek koneksi internet & URL di tab Pengaturan." };
   }).then(function(j){
     busyEnd();
